@@ -19,6 +19,10 @@ export interface Fixed64Kernel {
   readonly TWO_PI: Fixed64;
   readonly HALF_PI: Fixed64;
   readonly QUARTER_PI: Fixed64;
+  readonly SIXTH_PI: Fixed64;
+  readonly DEG_TO_RAD: Fixed64;
+  readonly RAD_TO_DEG: Fixed64;
+  readonly Q32_CONSTANTS: Readonly<Record<string, Fixed64>>;
   fromInt(n: number | bigint): Fixed64;
   fromFloat(x: number): Fixed64;
   fromDecimal(str: string): Fixed64;
