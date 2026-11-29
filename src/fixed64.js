@@ -21,7 +21,7 @@ export const HALF_PI = 6746518852n;
 export const QUARTER_PI = 3373259426n;
 export const SIXTH_PI = 2248839617n;
 export const DEG_TO_RAD = 74961321n; // round((pi / 180) * 2^32)
-export const RAD_TO_DEG = 246083499187n; // round((180 / pi) * 2^32)
+export const RAD_TO_DEG = 246083499208n; // round((180 / pi) * 2^32)
 
 // Exact Q32.32 factorial reciprocals for minimax/Taylor sin & cos on [-pi/4, pi/4]
 const INV_2 = 2147483648n; // 2^32 / 2!
@@ -36,7 +36,7 @@ const INV_3628800 = 1184n; // round(2^32 / 10!)
 const INV_39916800 = 108n; // round(2^32 / 11!)
 
 // Exact Q32.32 constants for folded atan on |t| <= tan(pi/12) = 2 - sqrt(3) ≈ 0.267949
-const TAN_PI_12 = 1150832824n; // round((2 - sqrt(3)) * 2^32)
+const TAN_PI_12 = 1150833018n; // round((2 - sqrt(3)) * 2^32)
 const TAN_PI_6 = 2479700525n; // round((1 / sqrt(3)) * 2^32)
 const ATAN_C3 = 1431655765n; // round(2^32 / 3)
 const ATAN_C5 = 858993459n; // round(2^32 / 5)
@@ -44,6 +44,34 @@ const ATAN_C7 = 613566757n; // round(2^32 / 7)
 const ATAN_C9 = 477218588n; // round(2^32 / 9)
 const ATAN_C11 = 390451572n; // round(2^32 / 11)
 const ATAN_C13 = 330382100n; // round(2^32 / 13)
+
+export const Q32_CONSTANTS = Object.freeze({
+  PI,
+  TWO_PI,
+  HALF_PI,
+  QUARTER_PI,
+  SIXTH_PI,
+  DEG_TO_RAD,
+  RAD_TO_DEG,
+  TAN_PI_12,
+  TAN_PI_6,
+  INV_2,
+  INV_6,
+  INV_24,
+  INV_120,
+  INV_720,
+  INV_5040,
+  INV_40320,
+  INV_362880,
+  INV_3628800,
+  INV_39916800,
+  ATAN_C3,
+  ATAN_C5,
+  ATAN_C7,
+  ATAN_C9,
+  ATAN_C11,
+  ATAN_C13,
+});
 
 export const saturateI64 = (x) => {
   if (x > I64_MAX) return I64_MAX;
