@@ -1,6 +1,6 @@
 {
   "name": "@gkucmierz/det-math",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-float, bit-exact deterministic mathematics library (Fixed64 Q32.32 + configurable-precision SoftFloat) with JavaScript BigInt SSoT and Rust no_std WebAssembly kernel.",
   "license": "MIT",
   "author": "Grzegorz Kućmierz",
