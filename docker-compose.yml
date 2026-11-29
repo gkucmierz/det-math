@@ -1,0 +1,20 @@
+name: det-math
+
+services:
+  det-math:
+    build: .
+    container_name: det-math
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      default:
+      npm_public:
+        aliases:
+          - det-math
+          - det-math-web
+
+networks:
+  npm_public:
+    external: true
+    name: npm_public

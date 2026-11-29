@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+dist-app
+crates/det-math-wasm/target
+target
+.git
+.gitea
+.agents
+.dashboard-app
+.ecosystem-governance
+code-recipes
+*.log
+.DS_Store

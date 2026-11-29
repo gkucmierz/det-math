@@ -1,0 +1,8 @@
+node_modules
+target/
+.dashboard-app
+.ecosystem-governance
+.env
+.env.*
+*.log
+.DS_Store

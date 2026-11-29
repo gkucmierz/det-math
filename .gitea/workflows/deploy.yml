@@ -1,0 +1,32 @@
+name: Publish Package & Deploy Studio (det-math / det-math.7u.pl)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    uses: gkucmierz/ci-workflows/.gitea/workflows/publish-package.yml@main
+    with:
+      runs_on: self-hosted-pl
+      run_tests: true
+      run_build: true
+      publish_npmjs: false
+      publish_private: true
+    secrets: inherit
+
+  deploy:
+    needs: publish
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
+    uses: gkucmierz/ci-workflows/.gitea/workflows/zero-downtime-deploy.yml@main
+    with:
+      container_name: det-math
+      runs_on: self-hosted-pl
+      hot_swap_static: true
+      wait_timeout_sec: 180
+      healthcheck_url: 'https://det-math.7u.pl/'
+    secrets: inherit
