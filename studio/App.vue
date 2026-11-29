@@ -226,34 +226,39 @@ const hitState = computed(() => {
 function auditQ32ConstantsFromOracle() {
   const F = createSoftFloat({ mantissaBits: 192, expBits: 32 });
   const two32 = F.fromInt(4294967296n);
+  const half = F.div(F.fromInt(1), F.fromInt(2));
   const roundToQ32 = (sf) => {
-    const scaled = F.mul(sf, two32);
-    const dec = F.toDecimal(scaled, 0);
-    return BigInt(dec.split('.')[0]);
+    const rounded = F.add(F.mul(sf, two32), half);
+    return BigInt(F.toDecimal(rounded, 4).split('.')[0]);
   };
   const sqrt3 = F.sqrt(F.fromInt(3));
+  const C = fixed64.Q32_CONSTANTS;
   const expected = [
-    ['PI', 13493037705n, roundToQ32(F.PI)],
-    ['HALF_PI', 6746518852n, roundToQ32(F.div(F.PI, F.fromInt(2)))],
-    ['SIXTH_PI', 2248839617n, roundToQ32(F.div(F.PI, F.fromInt(6)))],
-    ['TAN_PI_12', 1150832824n, roundToQ32(F.sub(F.fromInt(2), sqrt3))],
-    ['TAN_PI_6', 2479700525n, roundToQ32(F.div(F.fromInt(1), sqrt3))],
-    ['INV_2', 2147483648n, roundToQ32(F.div(F.fromInt(1), F.fromInt(2)))],
-    ['INV_6', 715827883n, roundToQ32(F.div(F.fromInt(1), F.fromInt(6)))],
-    ['INV_24', 178956971n, roundToQ32(F.div(F.fromInt(1), F.fromInt(24)))],
-    ['INV_120', 35791394n, roundToQ32(F.div(F.fromInt(1), F.fromInt(120)))],
-    ['INV_720', 5965232n, roundToQ32(F.div(F.fromInt(1), F.fromInt(720)))],
-    ['INV_5040', 852176n, roundToQ32(F.div(F.fromInt(1), F.fromInt(5040)))],
-    ['INV_40320', 106522n, roundToQ32(F.div(F.fromInt(1), F.fromInt(40320)))],
-    ['INV_362880', 11836n, roundToQ32(F.div(F.fromInt(1), F.fromInt(362880)))],
-    ['INV_3628800', 1184n, roundToQ32(F.div(F.fromInt(1), F.fromInt(3628800)))],
-    ['INV_39916800', 108n, roundToQ32(F.div(F.fromInt(1), F.fromInt(39916800)))],
-    ['ATAN_C3', 1431655765n, roundToQ32(F.div(F.fromInt(1), F.fromInt(3)))],
-    ['ATAN_C5', 858993459n, roundToQ32(F.div(F.fromInt(1), F.fromInt(5)))],
-    ['ATAN_C7', 613566757n, roundToQ32(F.div(F.fromInt(1), F.fromInt(7)))],
-    ['ATAN_C9', 477218588n, roundToQ32(F.div(F.fromInt(1), F.fromInt(9)))],
-    ['ATAN_C11', 390451572n, roundToQ32(F.div(F.fromInt(1), F.fromInt(11)))],
-    ['ATAN_C13', 330382100n, roundToQ32(F.div(F.fromInt(1), F.fromInt(13)))],
+    ['PI', C.PI, roundToQ32(F.PI)],
+    ['TWO_PI', C.TWO_PI, roundToQ32(F.mul(F.PI, F.fromInt(2)))],
+    ['HALF_PI', C.HALF_PI, roundToQ32(F.div(F.PI, F.fromInt(2)))],
+    ['QUARTER_PI', C.QUARTER_PI, roundToQ32(F.div(F.PI, F.fromInt(4)))],
+    ['SIXTH_PI', C.SIXTH_PI, roundToQ32(F.div(F.PI, F.fromInt(6)))],
+    ['DEG_TO_RAD', C.DEG_TO_RAD, roundToQ32(F.div(F.PI, F.fromInt(180)))],
+    ['RAD_TO_DEG', C.RAD_TO_DEG, roundToQ32(F.div(F.fromInt(180), F.PI))],
+    ['TAN_PI_12', C.TAN_PI_12, roundToQ32(F.sub(F.fromInt(2), sqrt3))],
+    ['TAN_PI_6', C.TAN_PI_6, roundToQ32(F.div(F.fromInt(1), sqrt3))],
+    ['INV_2', C.INV_2, roundToQ32(F.div(F.fromInt(1), F.fromInt(2)))],
+    ['INV_6', C.INV_6, roundToQ32(F.div(F.fromInt(1), F.fromInt(6)))],
+    ['INV_24', C.INV_24, roundToQ32(F.div(F.fromInt(1), F.fromInt(24)))],
+    ['INV_120', C.INV_120, roundToQ32(F.div(F.fromInt(1), F.fromInt(120)))],
+    ['INV_720', C.INV_720, roundToQ32(F.div(F.fromInt(1), F.fromInt(720)))],
+    ['INV_5040', C.INV_5040, roundToQ32(F.div(F.fromInt(1), F.fromInt(5040)))],
+    ['INV_40320', C.INV_40320, roundToQ32(F.div(F.fromInt(1), F.fromInt(40320)))],
+    ['INV_362880', C.INV_362880, roundToQ32(F.div(F.fromInt(1), F.fromInt(362880)))],
+    ['INV_3628800', C.INV_3628800, roundToQ32(F.div(F.fromInt(1), F.fromInt(3628800)))],
+    ['INV_39916800', C.INV_39916800, roundToQ32(F.div(F.fromInt(1), F.fromInt(39916800)))],
+    ['ATAN_C3', C.ATAN_C3, roundToQ32(F.div(F.fromInt(1), F.fromInt(3)))],
+    ['ATAN_C5', C.ATAN_C5, roundToQ32(F.div(F.fromInt(1), F.fromInt(5)))],
+    ['ATAN_C7', C.ATAN_C7, roundToQ32(F.div(F.fromInt(1), F.fromInt(7)))],
+    ['ATAN_C9', C.ATAN_C9, roundToQ32(F.div(F.fromInt(1), F.fromInt(9)))],
+    ['ATAN_C11', C.ATAN_C11, roundToQ32(F.div(F.fromInt(1), F.fromInt(11)))],
+    ['ATAN_C13', C.ATAN_C13, roundToQ32(F.div(F.fromInt(1), F.fromInt(13)))],
   ];
   let mismatches = 0;
   const entries = [];
@@ -424,7 +429,7 @@ async function runBrowserFuzz10k() {
   const logs = [
     ...Object.entries(opDiffs).map(([op, d]) => ({
       ok: d === 0,
-      line: `${d === 0 ? 'PASS' : 'FAIL'} fuzz.${op} × ${nVec.toLocaleString()} vectors → ${d}-bit diff (JS BigInt === ${(k.backend || 'js').toUpperCase()})`,
+      line: `${d === 0 ? 'PASS' : 'FAIL'} fuzz.${op.padEnd(5)} × ${nVec.toLocaleString()} → ${d}-bit diff (JS === ${(k.backend || 'js').toUpperCase()})`,
     })),
     ...(binAudit
       ? [{
@@ -648,7 +653,7 @@ onUnmounted(() => {
         <div class="out-box mono">
           <template v-if="fuzzSummary">
             <div class="out-line"><span class="out-k">Backend:</span><strong>{{ fuzzSummary.backend.toUpperCase() }}</strong></div>
-            <div class="out-line"><span class="out-k">9-Op Fuzz (mul/div/sqrt/sin/cos/atan/atan2/asin/acos):</span><strong>{{ fuzzSummary.ops.toLocaleString() }} ops</strong></div>
+            <div class="out-line"><span class="out-k">9-Op Fuzz (mul..acos):</span><strong>{{ fuzzSummary.ops.toLocaleString() }} ops</strong></div>
             <div class="out-line">
               <span class="out-k">JS BigInt ↔ Rust WASM Diff:</span>
               <strong :style="{ color: fuzzSummary.diffs === 0 ? 'var(--ok)' : 'var(--err)' }">{{ fuzzSummary.diffs }} bits</strong>
@@ -657,7 +662,8 @@ onUnmounted(() => {
             <div class="out-line">
               <span class="out-k">Q32.32 Constants vs 192-bit Oracle:</span>
               <strong :style="{ color: fuzzSummary.constantsMismatches === 0 ? 'var(--ok)' : 'var(--err)' }">
-                {{ fuzzSummary.constantsChecked }}/{{ fuzzSummary.constantsChecked }} EXACT ({{ fuzzSummary.constantsMismatches }} err)
+                {{ fuzzSummary.constantsChecked - fuzzSummary.constantsMismatches }}/{{ fuzzSummary.constantsChecked }}
+                {{ fuzzSummary.constantsMismatches === 0 ? 'EXACT (0 err)' : `(${fuzzSummary.constantsMismatches} err)` }}
               </strong>
             </div>
             <div v-if="fuzzSummary.wasmBytes !== null" class="out-line">
@@ -723,11 +729,15 @@ onUnmounted(() => {
   border-top: 1px solid var(--border, rgba(148, 163, 184, 0.22));
   max-height: 220px;
   overflow-y: auto;
+  overflow-x: auto;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   line-height: 1.4;
+}
+.fuzz-log-row {
+  white-space: pre;
 }
 .fuzz-log-row.is-ok {
   color: var(--ok);
