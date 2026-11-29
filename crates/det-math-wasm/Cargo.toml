@@ -1,0 +1,16 @@
+[package]
+name = "det-math-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Zero-float, bit-exact Fixed64 (Q32.32) deterministic WebAssembly kernel for @gkucmierz/det-math"
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
