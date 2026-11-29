@@ -35,7 +35,7 @@ const INV_362880: i64 = 11_836;
 const INV_3628800: i64 = 1_184;
 const INV_39916800: i64 = 108;
 
-const TAN_PI_12: i64 = 1_150_832_824;
+const TAN_PI_12: i64 = 1_150_833_018;
 const TAN_PI_6: i64 = 2_479_700_525;
 const ATAN_C3: i64 = 1_431_655_765;
 const ATAN_C5: i64 = 858_993_459;
