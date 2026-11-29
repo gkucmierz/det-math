@@ -33,8 +33,9 @@
   },
   "files": [
     "src",
-    "dist",
-    "crates",
+    "dist/det_math.wasm",
+    "crates/det-math-wasm/Cargo.toml",
+    "crates/det-math-wasm/src",
     "README.md",
     "LICENSE"
   ],
@@ -45,7 +46,7 @@
     "build": "npm run build:app",
     "preview": "vite preview --outDir dist-app --port 24110 --host",
     "test": "node --test 'tests/unit/**/*.test.js'",
-    "prepublishOnly": "npm test && npm run build"
+    "prepublishOnly": "npm test"
   },
   "devDependencies": {
     "@gkucmierz/analytics": "^1.0.0",

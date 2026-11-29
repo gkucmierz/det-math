@@ -1,4 +1,4 @@
-name: Build, Test & Deploy Studio (det-math / det-math.7u.pl)
+name: Test, Dual-Publish NPM & Deploy Studio (det-math / det-math.7u.pl)
 
 on:
   push:
@@ -24,6 +24,15 @@ jobs:
 
       - name: Run unit & differential fuzz tests
         run: npm ci && npm test
+
+      - name: Dual-publish @gkucmierz/det-math (Gitea Packages + npmjs.org)
+        uses: gkucmierz/ci-workflows/publish-npm-dual@main
+        with:
+          run_build: 'false'
+          publish_private: 'true'
+          publish_npmjs: 'true'
+          private_token: ${{ secrets.LOCAL_PACKAGE_REGISTRY || secrets.GITEA_TOKEN || github.token }}
+          npm_token: ${{ secrets.NPM_AUTH_TOKEN || secrets.NPM_TOKEN }}
 
       - name: Zero-downtime hot-swap deploy on PL server (topton)
         uses: gkucmierz/ci-workflows/zero-downtime-swap@main
