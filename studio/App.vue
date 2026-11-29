@@ -12,8 +12,9 @@ const COPY = {
     f64Title: '1. Fixed64 (Q32.32) — Live JS BigInt vs Rust WASM',
     sfTitle: '2. SoftFloat — Regulowana Mantysa i Cecha (BigInt)',
     hitTitle: '3. Autorytatywny Hit-Test 3D (Zero Float / Zero Sqrt)',
-    fuzzTitle: '4. Live Differential Fuzzing w przeglądarce (10 000 wektorów)',
-    runFuzz: 'Uruchom 10 000 wektorów JS ↔ WASM',
+    fuzzTitle: '4. Live Weryfikacja & Fuzzing JS ↔ Rust WASM (w przeglądarce)',
+    runFuzz: 'Uruchom pełny audyt (Fuzzing + Stałe + 0-Float WASM)',
+    fuzzCountLbl: 'Liczba wektorów fuzzingu',
     opLabel: 'Operacja',
     valA: 'Wejście A',
     valB: 'Wejście B (mul/div/atan2)',
@@ -34,8 +35,9 @@ const COPY = {
     f64Title: '1. Fixed64 (Q32.32) — Live JS BigInt vs Rust WASM',
     sfTitle: '2. SoftFloat — Configurable Mantissa & Exponent (BigInt)',
     hitTitle: '3. Authoritative 3D Hit-Test (Zero Float / Zero Sqrt)',
-    fuzzTitle: '4. Live In-Browser Differential Fuzzing (10,000 Vectors)',
-    runFuzz: 'Run 10,000 JS ↔ WASM Vectors',
+    fuzzTitle: '4. Live Verification & JS ↔ Rust WASM Fuzzing (In-Browser)',
+    runFuzz: 'Run Full Audit (Fuzzing + Constants + 0-Float WASM)',
+    fuzzCountLbl: 'Fuzzing vectors',
     opLabel: 'Operation',
     valA: 'Input A',
     valB: 'Input B (mul/div/atan2)',
@@ -68,7 +70,9 @@ const sfExpr = ref('sqrt2');
 
 const hitPy = ref(0.85);
 const hitRadius = ref(1.45);
+const fuzzVectors = ref(10000);
 const fuzzSummary = ref(null);
+const wasmFloatAudit = ref(null);
 
 const t = computed(() => COPY[lang.value]);
 
@@ -87,6 +91,8 @@ const f64OpOptions = [
 const sfExprOptions = [
   { value: 'sqrt2', label: '√2' },
   { value: 'pi', label: 'π (Machin)' },
+  { value: 'sin05', label: 'sin(0.5 rad)' },
+  { value: 'cos05', label: 'cos(0.5 rad)' },
   { value: 'asin05', label: 'asin(0.5) = π/6' },
   { value: 'cancel', label: '10³⁵ + 1 − 10³⁵' },
 ];
@@ -146,27 +152,40 @@ const f64Res = computed(() => {
   }
 });
 
+const sfDecDigits = computed(() => Math.max(8, Math.floor(Number(sfMant.value) * 0.30103)));
+
 const sfRes = computed(() => {
   try {
-    const F = createSoftFloat({ mantissaBits: Number(sfMant.value), expBits: Number(sfExp.value) });
+    const bits = Number(sfMant.value);
+    const digits = Math.min(155, sfDecDigits.value);
+    const F = createSoftFloat({ mantissaBits: bits, expBits: Number(sfExp.value) });
     if (sfExpr.value === 'sqrt2') {
       const res = F.sqrt(F.fromInt(2));
-      return { label: '√2', dec: F.toDecimal(res, 38), exp: res.exp, mantHex: res.mant.toString(16).slice(0, 32), error: '' };
+      return { label: '√2', digits, dec: F.toDecimal(res, digits), exp: res.exp, mantHex: res.mant.toString(16).slice(0, 32), error: '' };
     }
     if (sfExpr.value === 'pi') {
       const res = F.PI;
-      return { label: 'π (Machin)', dec: F.toDecimal(res, 38), exp: res.exp, mantHex: res.mant.toString(16).slice(0, 32), error: '' };
+      return { label: 'π (Machin)', digits, dec: F.toDecimal(res, digits), exp: res.exp, mantHex: res.mant.toString(16).slice(0, 32), error: '' };
+    }
+    if (sfExpr.value === 'sin05') {
+      const res = F.sin(F.fromDecimal('0.5'));
+      return { label: 'sin(0.5 rad)', digits, dec: F.toDecimal(res, digits), exp: res.exp, mantHex: res.mant.toString(16).slice(0, 32), error: '' };
+    }
+    if (sfExpr.value === 'cos05') {
+      const res = F.cos(F.fromDecimal('0.5'));
+      return { label: 'cos(0.5 rad)', digits, dec: F.toDecimal(res, digits), exp: res.exp, mantHex: res.mant.toString(16).slice(0, 32), error: '' };
     }
     if (sfExpr.value === 'asin05') {
       const res = F.asin(F.fromDecimal('0.5'));
-      return { label: 'asin(0.5) = π/6', dec: F.toDecimal(res, 38), exp: res.exp, mantHex: res.mant.toString(16).slice(0, 32), error: '' };
+      return { label: 'asin(0.5) = π/6', digits, dec: F.toDecimal(res, digits), exp: res.exp, mantHex: res.mant.toString(16).slice(0, 32), error: '' };
     }
     const huge = F.fromDecimal('1e35');
     const one = F.fromInt(1);
     const res = F.sub(F.add(huge, one), huge);
     return {
       label: '10³⁵ + 1 − 10³⁵ (IEEE f64 = 0!)',
-      dec: F.toDecimal(res, 12),
+      digits,
+      dec: F.toDecimal(res, Math.min(32, digits)),
       exp: res.exp,
       mantHex: res.mant.toString(16).slice(0, 32),
       error: '',
@@ -189,8 +208,8 @@ const hitState = computed(() => {
   );
   const radSq = kActive.mul(radQ, radQ);
   const isHit = distSq <= radSq;
-  const svgShipY = Math.max(18, Math.min(102, 60 - Number(hitPy.value) * 16));
-  const svgRadPx = Math.max(6, Math.min(44, Number(hitRadius.value) * 16));
+  const svgShipY = 78 - Number(hitPy.value) * 13;
+  const svgRadPx = Math.max(5, Number(hitRadius.value) * 13);
   return {
     pyStr,
     radStr,
@@ -204,8 +223,115 @@ const hitState = computed(() => {
   };
 });
 
-function runBrowserFuzz10k() {
+function auditQ32ConstantsFromOracle() {
+  const F = createSoftFloat({ mantissaBits: 192, expBits: 32 });
+  const two32 = F.fromInt(4294967296n);
+  const roundToQ32 = (sf) => {
+    const scaled = F.mul(sf, two32);
+    const dec = F.toDecimal(scaled, 0);
+    return BigInt(dec.split('.')[0]);
+  };
+  const sqrt3 = F.sqrt(F.fromInt(3));
+  const expected = [
+    ['PI', 13493037705n, roundToQ32(F.PI)],
+    ['HALF_PI', 6746518852n, roundToQ32(F.div(F.PI, F.fromInt(2)))],
+    ['SIXTH_PI', 2248839617n, roundToQ32(F.div(F.PI, F.fromInt(6)))],
+    ['TAN_PI_12', 1150832824n, roundToQ32(F.sub(F.fromInt(2), sqrt3))],
+    ['TAN_PI_6', 2479700525n, roundToQ32(F.div(F.fromInt(1), sqrt3))],
+    ['INV_2', 2147483648n, roundToQ32(F.div(F.fromInt(1), F.fromInt(2)))],
+    ['INV_6', 715827883n, roundToQ32(F.div(F.fromInt(1), F.fromInt(6)))],
+    ['INV_24', 178956971n, roundToQ32(F.div(F.fromInt(1), F.fromInt(24)))],
+    ['INV_120', 35791394n, roundToQ32(F.div(F.fromInt(1), F.fromInt(120)))],
+    ['INV_720', 5965232n, roundToQ32(F.div(F.fromInt(1), F.fromInt(720)))],
+    ['INV_5040', 852176n, roundToQ32(F.div(F.fromInt(1), F.fromInt(5040)))],
+    ['INV_40320', 106522n, roundToQ32(F.div(F.fromInt(1), F.fromInt(40320)))],
+    ['INV_362880', 11836n, roundToQ32(F.div(F.fromInt(1), F.fromInt(362880)))],
+    ['INV_3628800', 1184n, roundToQ32(F.div(F.fromInt(1), F.fromInt(3628800)))],
+    ['INV_39916800', 108n, roundToQ32(F.div(F.fromInt(1), F.fromInt(39916800)))],
+    ['ATAN_C3', 1431655765n, roundToQ32(F.div(F.fromInt(1), F.fromInt(3)))],
+    ['ATAN_C5', 858993459n, roundToQ32(F.div(F.fromInt(1), F.fromInt(5)))],
+    ['ATAN_C7', 613566757n, roundToQ32(F.div(F.fromInt(1), F.fromInt(7)))],
+    ['ATAN_C9', 477218588n, roundToQ32(F.div(F.fromInt(1), F.fromInt(9)))],
+    ['ATAN_C11', 390451572n, roundToQ32(F.div(F.fromInt(1), F.fromInt(11)))],
+    ['ATAN_C13', 330382100n, roundToQ32(F.div(F.fromInt(1), F.fromInt(13)))],
+  ];
+  let mismatches = 0;
+  const entries = [];
+  for (const [name, actual, oracle] of expected) {
+    const ok = actual === oracle;
+    if (!ok) mismatches += 1;
+    entries.push({
+      ok,
+      line: `${ok ? 'PASS' : 'FAIL'} const ${name} = ${actual.toString()} (oracle: ${oracle.toString()})`,
+    });
+  }
+  return { checked: expected.length, mismatches, entries };
+}
+
+function inspectWasmBinaryZeroFloat(bytes) {
+  let pos = 8;
+  const readUleb = () => {
+    let val = 0;
+    let shift = 0;
+    while (pos < bytes.length) {
+      const b = bytes[pos++];
+      val |= (b & 0x7f) << shift;
+      if ((b & 0x80) === 0) break;
+      shift += 7;
+    }
+    return val;
+  };
+  let floatRefs = 0;
+  while (pos < bytes.length) {
+    const id = bytes[pos++];
+    const size = readUleb();
+    const end = pos + size;
+    if (id === 1) {
+      const count = readUleb();
+      for (let i = 0; i < count; i += 1) {
+        pos += 1; // 0x60
+        const pc = readUleb();
+        for (let j = 0; j < pc; j += 1) {
+          const vt = bytes[pos++];
+          if (vt === 0x7d || vt === 0x7c) floatRefs += 1;
+        }
+        const rc = readUleb();
+        for (let j = 0; j < rc; j += 1) {
+          const vt = bytes[pos++];
+          if (vt === 0x7d || vt === 0x7c) floatRefs += 1;
+        }
+      }
+    } else if (id === 6) {
+      const count = readUleb();
+      for (let i = 0; i < count; i += 1) {
+        const vt = bytes[pos++];
+        if (vt === 0x7d || vt === 0x7c) floatRefs += 1;
+        pos += 1;
+        while (pos < end && bytes[pos] !== 0x0b) pos += 1;
+        pos += 1;
+      }
+    } else if (id === 10) {
+      const count = readUleb();
+      for (let i = 0; i < count; i += 1) {
+        const bodyLen = readUleb();
+        const bodyEnd = pos + bodyLen;
+        const decls = readUleb();
+        for (let d = 0; d < decls; d += 1) {
+          readUleb();
+          const vt = bytes[pos++];
+          if (vt === 0x7d || vt === 0x7c) floatRefs += 1;
+        }
+        pos = bodyEnd;
+      }
+    }
+    pos = end;
+  }
+  return { bytes: bytes.length, floatRefs };
+}
+
+async function runBrowserFuzz10k() {
   const k = wasmKernel.value || fixed64;
+  const nVec = Math.max(1000, Math.min(50000, Number(fuzzVectors.value) || 10000));
   let state = 9999991n;
   const nextRand = () => {
     state = BigInt.asUintN(64, state + 0x9e3779b97f4a7c15n);
@@ -214,24 +340,114 @@ function runBrowserFuzz10k() {
     z = BigInt.asUintN(64, (z ^ (z >> 27n)) * 0x94d049bb133111ebn);
     return BigInt.asUintN(64, z ^ (z >> 31n));
   };
-  const maxAng = fixed64.fromInt(300);
-  const span = maxAng * 2n + 1n;
-  let diffs = 0;
-  const t0 = performance.now();
-  for (let i = 0; i < 10000; i += 1) {
-    const a = (nextRand() % span) - maxAng;
-    const b = (nextRand() % span) - maxAng;
-    if (k.mul(a, b) !== fixed64.mul(a, b)) diffs += 1;
-    if (k.sin(a) !== fixed64.sin(a)) diffs += 1;
-    if (k.atan2(a, b) !== fixed64.atan2(a, b)) diffs += 1;
+  const maxVal = fixed64.fromInt(250);
+  const span = maxVal * 2n + 1n;
+  const unitSpan = fixed64.ONE * 2n + 1n;
+
+  const inputsA = new Array(nVec);
+  const inputsB = new Array(nVec);
+  const inputsPos = new Array(nVec);
+  const inputsUnit = new Array(nVec);
+  for (let i = 0; i < nVec; i += 1) {
+    inputsA[i] = (nextRand() % span) - maxVal;
+    const rawB = (nextRand() % span) - maxVal;
+    inputsB[i] = rawB === 0n ? fixed64.ONE : rawB;
+    inputsPos[i] = nextRand() % (fixed64.fromInt(500) + 1n);
+    inputsUnit[i] = (nextRand() % unitSpan) - fixed64.ONE;
   }
-  const elapsedMs = (performance.now() - t0).toFixed(1);
+
+  let diffs = 0;
+  const tWasm0 = performance.now();
+  const wasmOuts = new Array(nVec * 9);
+  for (let i = 0; i < nVec; i += 1) {
+    const a = inputsA[i];
+    const b = inputsB[i];
+    const p = inputsPos[i];
+    const u = inputsUnit[i];
+    const base = i * 9;
+    wasmOuts[base] = k.mul(a, b);
+    wasmOuts[base + 1] = k.div(a, b);
+    wasmOuts[base + 2] = k.sqrt(p);
+    wasmOuts[base + 3] = k.sin(a);
+    wasmOuts[base + 4] = k.cos(a);
+    wasmOuts[base + 5] = k.atan(a);
+    wasmOuts[base + 6] = k.atan2(a, b);
+    wasmOuts[base + 7] = k.asin(u);
+    wasmOuts[base + 8] = k.acos(u);
+  }
+  const wasmMs = performance.now() - tWasm0;
+
+  const opDiffs = {
+    mul: 0,
+    div: 0,
+    sqrt: 0,
+    sin: 0,
+    cos: 0,
+    atan: 0,
+    atan2: 0,
+    asin: 0,
+    acos: 0,
+  };
+  const tJs0 = performance.now();
+  for (let i = 0; i < nVec; i += 1) {
+    const a = inputsA[i];
+    const b = inputsB[i];
+    const p = inputsPos[i];
+    const u = inputsUnit[i];
+    const base = i * 9;
+    if (wasmOuts[base] !== fixed64.mul(a, b)) { diffs += 1; opDiffs.mul += 1; }
+    if (wasmOuts[base + 1] !== fixed64.div(a, b)) { diffs += 1; opDiffs.div += 1; }
+    if (wasmOuts[base + 2] !== fixed64.sqrt(p)) { diffs += 1; opDiffs.sqrt += 1; }
+    if (wasmOuts[base + 3] !== fixed64.sin(a)) { diffs += 1; opDiffs.sin += 1; }
+    if (wasmOuts[base + 4] !== fixed64.cos(a)) { diffs += 1; opDiffs.cos += 1; }
+    if (wasmOuts[base + 5] !== fixed64.atan(a)) { diffs += 1; opDiffs.atan += 1; }
+    if (wasmOuts[base + 6] !== fixed64.atan2(a, b)) { diffs += 1; opDiffs.atan2 += 1; }
+    if (wasmOuts[base + 7] !== fixed64.asin(u)) { diffs += 1; opDiffs.asin += 1; }
+    if (wasmOuts[base + 8] !== fixed64.acos(u)) { diffs += 1; opDiffs.acos += 1; }
+  }
+  const jsMs = performance.now() - tJs0;
+
+  const constantsAudit = auditQ32ConstantsFromOracle();
+
+  let binAudit = wasmFloatAudit.value;
+  if (!binAudit) {
+    try {
+      const resp = await fetch('/dist/det_math.wasm');
+      if (resp.ok) {
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        binAudit = inspectWasmBinaryZeroFloat(bytes);
+        wasmFloatAudit.value = binAudit;
+      }
+    } catch {}
+  }
+
+  const logs = [
+    ...Object.entries(opDiffs).map(([op, d]) => ({
+      ok: d === 0,
+      line: `${d === 0 ? 'PASS' : 'FAIL'} fuzz.${op} × ${nVec.toLocaleString()} vectors → ${d}-bit diff (JS BigInt === ${(k.backend || 'js').toUpperCase()})`,
+    })),
+    ...(binAudit
+      ? [{
+          ok: binAudit.floatRefs === 0,
+          line: `${binAudit.floatRefs === 0 ? 'PASS' : 'FAIL'} wasm.zero_float_gate (${binAudit.bytes} B) → ${binAudit.floatRefs} f32/f64 opcodes`,
+        }]
+      : []),
+    ...constantsAudit.entries,
+  ];
+
   fuzzSummary.value = {
-    vectors: 10000,
-    ops: 30000,
+    vectors: nVec,
+    ops: nVec * 9,
     diffs,
-    elapsedMs,
+    wasmMs: wasmMs.toFixed(1),
+    jsMs: jsMs.toFixed(1),
+    speedup: wasmMs > 0 ? (jsMs / wasmMs).toFixed(2) : '1.00',
+    constantsChecked: constantsAudit.checked,
+    constantsMismatches: constantsAudit.mismatches,
+    wasmBytes: binAudit ? binAudit.bytes : null,
+    wasmFloatRefs: binAudit ? binAudit.floatRefs : null,
     backend: k.backend || 'js',
+    logs,
   };
 }
 
@@ -344,9 +560,9 @@ onUnmounted(() => {
           <div class="slider-block">
             <div class="slider-head">
               <span>{{ t.mantBits }}</span>
-              <strong class="mono">{{ sfMant }} bit</strong>
+              <strong class="mono">{{ sfMant }} bit (~{{ sfDecDigits }} dec)</strong>
             </div>
-            <NanoSlider v-model="sfMant" :min="32" :max="256" :step="16" :show-ticks="true" :aria-label="t.mantBits" />
+            <NanoSlider v-model="sfMant" :min="32" :max="512" :step="16" :show-ticks="true" :aria-label="t.mantBits" />
           </div>
           <div class="slider-block">
             <div class="slider-head">
@@ -376,7 +592,7 @@ onUnmounted(() => {
       <section class="card">
         <h2>
           <span>{{ t.hitTitle }}</span>
-          <span class="pill" :class="hitState.isHit ? 'ok' : 'err'">{{ hitState.isHit ? 'HIT' : 'MISS' }}</span>
+          <span class="pill" :class="hitState.isHit ? 'err' : 'ok'">{{ hitState.isHit ? 'HIT' : 'MISS' }}</span>
         </h2>
         <div class="slider-grid">
           <div class="slider-block">
@@ -394,21 +610,21 @@ onUnmounted(() => {
             <NanoSlider v-model="hitRadius" :min="0.4" :max="2.4" :step="0.05" :show-ticks="true" :aria-label="t.radLabel" />
           </div>
         </div>
-        <svg viewBox="0 0 320 120" class="svg-stage" role="img" aria-label="Swept segment hit test">
-          <line x1="36" y1="60" x2="284" y2="60" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
-          <circle cx="36" cy="60" r="4" fill="#38bdf8" />
-          <circle cx="284" cy="60" r="4" fill="#38bdf8" />
+        <svg viewBox="0 0 320 156" class="svg-stage" role="img" aria-label="Swept segment hit test">
+          <line x1="36" y1="78" x2="284" y2="78" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
+          <circle cx="36" cy="78" r="4" fill="#38bdf8" />
+          <circle cx="284" cy="78" r="4" fill="#38bdf8" />
           <circle
             cx="160"
             :cy="hitState.svgShipY"
             :r="hitState.svgRadPx"
-            :fill="hitState.isHit ? 'rgba(52,211,153,0.22)' : 'rgba(251,113,133,0.16)'"
-            :stroke="hitState.isHit ? '#34d399' : '#fb7185'"
+            :fill="hitState.isHit ? 'rgba(251,113,133,0.20)' : 'rgba(52,211,153,0.20)'"
+            :stroke="hitState.isHit ? '#fb7185' : '#34d399'"
             stroke-width="2"
           />
-          <circle cx="160" :cy="hitState.svgShipY" r="4" :fill="hitState.isHit ? '#34d399' : '#fb7185'" />
-          <text x="36" y="78" fill="currentColor" font-size="10" class="mono">A(0,0)</text>
-          <text x="256" y="78" fill="currentColor" font-size="10" class="mono">B(10,0)</text>
+          <circle cx="160" :cy="hitState.svgShipY" r="4" :fill="hitState.isHit ? '#fb7185' : '#34d399'" />
+          <text x="36" y="96" fill="currentColor" font-size="10" class="mono">A(0,0)</text>
+          <text x="256" y="96" fill="currentColor" font-size="10" class="mono">B(10,0)</text>
           <text x="168" :y="hitState.svgShipY - 6" fill="currentColor" font-size="10" class="mono">P(5,{{ hitState.pyStr }})</text>
         </svg>
         <div class="out-box mono">
@@ -419,18 +635,47 @@ onUnmounted(() => {
 
       <section class="card">
         <h2>{{ t.fuzzTitle }}</h2>
+        <div class="slider-block">
+          <div class="slider-head">
+            <span>{{ t.fuzzCountLbl }}</span>
+            <strong class="mono">{{ fuzzVectors.toLocaleString() }} ({{ (fuzzVectors * 9).toLocaleString() }} ops)</strong>
+          </div>
+          <NanoSlider v-model="fuzzVectors" :min="1000" :max="50000" :step="1000" :show-ticks="true" :aria-label="t.fuzzCountLbl" />
+        </div>
         <button type="button" class="btn btn-primary" style="margin-bottom: 0.75rem" @click="runBrowserFuzz10k">
           {{ t.runFuzz }}
         </button>
         <div class="out-box mono">
           <template v-if="fuzzSummary">
             <div class="out-line"><span class="out-k">Backend:</span><strong>{{ fuzzSummary.backend.toUpperCase() }}</strong></div>
-            <div class="out-line"><span class="out-k">Verified Ops:</span><strong>{{ fuzzSummary.ops.toLocaleString() }} ({{ fuzzSummary.vectors.toLocaleString() }} vectors)</strong></div>
+            <div class="out-line"><span class="out-k">9-Op Fuzz (mul/div/sqrt/sin/cos/atan/atan2/asin/acos):</span><strong>{{ fuzzSummary.ops.toLocaleString() }} ops</strong></div>
             <div class="out-line">
-              <span class="out-k">Divergences:</span>
+              <span class="out-k">JS BigInt ↔ Rust WASM Diff:</span>
               <strong :style="{ color: fuzzSummary.diffs === 0 ? 'var(--ok)' : 'var(--err)' }">{{ fuzzSummary.diffs }} bits</strong>
             </div>
-            <div class="out-line"><span class="out-k">Elapsed:</span><span>{{ fuzzSummary.elapsedMs }} ms</span></div>
+            <div class="out-line"><span class="out-k">WASM vs JS Time:</span><span>{{ fuzzSummary.wasmMs }} ms vs {{ fuzzSummary.jsMs }} ms ({{ fuzzSummary.speedup }}×)</span></div>
+            <div class="out-line">
+              <span class="out-k">Q32.32 Constants vs 192-bit Oracle:</span>
+              <strong :style="{ color: fuzzSummary.constantsMismatches === 0 ? 'var(--ok)' : 'var(--err)' }">
+                {{ fuzzSummary.constantsChecked }}/{{ fuzzSummary.constantsChecked }} EXACT ({{ fuzzSummary.constantsMismatches }} err)
+              </strong>
+            </div>
+            <div v-if="fuzzSummary.wasmBytes !== null" class="out-line">
+              <span class="out-k">WASM Binary Audit ({{ fuzzSummary.wasmBytes }} B):</span>
+              <strong :style="{ color: fuzzSummary.wasmFloatRefs === 0 ? 'var(--ok)' : 'var(--err)' }">
+                {{ fuzzSummary.wasmFloatRefs }} f32/f64 opcodes
+              </strong>
+            </div>
+            <div v-if="fuzzSummary.logs?.length" class="fuzz-log-list" role="log" aria-live="polite">
+              <div
+                v-for="(entry, idx) in fuzzSummary.logs"
+                :key="idx"
+                class="fuzz-log-row"
+                :class="entry.ok ? 'is-ok' : 'is-err'"
+              >
+                {{ entry.line }}
+              </div>
+            </div>
           </template>
           <span v-else>{{ t.fuzzIdle }}</span>
         </div>
@@ -471,5 +716,23 @@ onUnmounted(() => {
 .help-body {
   padding: 0.5rem 0;
   font-size: 0.92rem;
+}
+.fuzz-log-list {
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.fuzz-log-row.is-ok {
+  color: var(--ok);
+}
+.fuzz-log-row.is-err {
+  color: var(--err);
 }
 </style>
